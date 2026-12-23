@@ -19,7 +19,15 @@
     </section>
 
     <div id="lightbox" hidden>
+        <button type="button" class="lightbox-close" aria-label="close">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                <path d="M5 5 L19 19 M19 5 L5 19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+            </svg>
+        </button>
+        <button type="button" class="lightbox-prev" aria-label="previous image" hidden>←</button>
+        <button type="button" class="lightbox-next" aria-label="next image" hidden>→</button>
         <div class="lightbox-content"></div>
+        <p class="lightbox-count" hidden></p>
         <div class="lightbox-caption"></div>
     </div>
 
@@ -34,7 +42,8 @@
 
         const container = document.getElementById('archive-section');
         let blocks = [];
-        let view = VIEWS.includes(localStorage.getItem('archive-view')) ? localStorage.getItem('archive-view') : 'grid';
+        // The archive always opens on the scroll view.
+        let view = 'carousel';
 
         async function fetchAllBlocks() {
             const all = [];
@@ -293,6 +302,15 @@
             return [...groups.values()];
         }
 
+        // The first two sentences of a text, with "..." if there's more.
+        function excerptOf(text) {
+            if (!text) return '';
+            const sentences = text.match(/[^.!?]+[.!?]+["'”’)]*\s*/g) || [];
+            const short = sentences.slice(0, 2).join('').trim();
+            if (!short || short.length >= text.length) return text;
+            return short + '...';
+        }
+
         function renderList() {
             const list = el('ol', 'archive-list');
             for (const group of groupByTitle(blocks)) {
@@ -321,6 +339,18 @@
                 }
                 item.appendChild(body);
 
+                // Collapsed, a row shows only its title and the first couple of sentences;
+                // clicking it opens the full row (and clicking again closes it).
+                const full = [...body.querySelectorAll('.archive-description, .archive-text')]
+                    .map(d => d.textContent.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+                const excerpt = excerptOf(full);
+                if (excerpt) body.insertBefore(el('p', 'list-excerpt', excerpt), title.nextSibling);
+                item.classList.add('collapsed');
+                item.addEventListener('click', e => {
+                    if (e.target.closest('a, .zoomable, .archive-thumb')) return;
+                    item.classList.toggle('collapsed');
+                });
+
                 list.appendChild(item);
             }
             container.appendChild(list);
@@ -338,7 +368,6 @@
         document.querySelectorAll('#archive-views button').forEach(button => {
             button.addEventListener('click', () => {
                 view = button.dataset.view;
-                localStorage.setItem('archive-view', view);
                 if (blocks.length) render();
             });
         });
@@ -353,7 +382,8 @@
 
         /* ---------- lightbox ---------- */
 
-        // Click an image or video to see it large; click outside it or press Escape to close.
+        // Click an image or video to see it large; click the X, click outside it or press Escape to close.
+        // Images that share a title can be stepped through with the arrows or the arrow keys.
         const lightbox = document.getElementById('lightbox');
         const lightboxContent = lightbox.querySelector('.lightbox-content');
 
@@ -371,16 +401,47 @@
         }
         function closeLightbox() {
             lightbox.hidden = true;
+            lightboxPrev.hidden = lightboxNext.hidden = lightboxCount.hidden = true;
+            lightboxGroup = [];
             document.documentElement.style.overflow = '';
             lightboxContent.innerHTML = ''; // stops any playing video
         }
 
+        // The images that share a title with the one clicked, so the popup can step through them.
+        let lightboxGroup = [];
+        let lightboxIndex = 0;
+        const lightboxPrev = lightbox.querySelector('.lightbox-prev');
+        const lightboxNext = lightbox.querySelector('.lightbox-next');
+        const lightboxCount = lightbox.querySelector('.lightbox-count');
+
         function openLightbox(block) {
+            const key = titleOf(block).trim().toLowerCase();
+            lightboxGroup = key
+                ? blocks.filter(b => b.class === 'Image' && titleOf(b).trim().toLowerCase() === key)
+                : [block];
+            lightboxIndex = Math.max(0, lightboxGroup.indexOf(block));
+            showLightboxImage();
+        }
+
+        function showLightboxImage() {
+            const block = lightboxGroup[lightboxIndex];
             const img = el('img');
             img.src = block.image.large.url;
             img.alt = block.title || '';
             showLightbox(img, block);
+            const many = lightboxGroup.length > 1;
+            lightboxPrev.hidden = lightboxNext.hidden = lightboxCount.hidden = !many;
+            lightboxCount.textContent = `${lightboxIndex + 1} / ${lightboxGroup.length}`;
         }
+
+        // Step to the previous / next image with the same title, wrapping round at the ends.
+        function stepLightbox(direction) {
+            if (lightboxGroup.length < 2) return;
+            lightboxIndex = (lightboxIndex + direction + lightboxGroup.length) % lightboxGroup.length;
+            showLightboxImage();
+        }
+        lightboxPrev.addEventListener('click', () => stepLightbox(-1));
+        lightboxNext.addEventListener('click', () => stepLightbox(1));
 
         function openVideo(block) {
             const url = sourceOf(block) || '';
@@ -397,12 +458,16 @@
             iframe.allow = 'autoplay; fullscreen; picture-in-picture';
             iframe.allowFullscreen = true;
             frame.appendChild(iframe);
+            lightboxGroup = [];
+            lightboxPrev.hidden = lightboxNext.hidden = lightboxCount.hidden = true;
             showLightbox(frame, block);
         }
 
-        lightbox.addEventListener('click', e => { if (!e.target.closest('.lightbox-video, .lightbox-caption')) closeLightbox(); });
+        lightbox.addEventListener('click', e => { if (!e.target.closest('.lightbox-video, .lightbox-caption, .lightbox-prev, .lightbox-next')) closeLightbox(); });
         document.addEventListener('keydown', e => {
             if (e.key === 'Escape') closeLightbox();
+            else if (!lightbox.hidden && e.key === 'ArrowRight') stepLightbox(1);
+            else if (!lightbox.hidden && e.key === 'ArrowLeft') stepLightbox(-1);
             else if (lightbox.hidden && view === 'carousel' && e.key === 'ArrowRight') stepCarousel(1);
             else if (lightbox.hidden && view === 'carousel' && e.key === 'ArrowLeft') stepCarousel(-1);
         });

@@ -315,6 +315,22 @@ a.cv-activity{
     border-bottom: 1px solid black;
 }
 
+.list-item{
+    cursor: pointer;
+}
+
+.list-excerpt{
+    margin: 0.4rem 0 0;
+    font-size: 1rem;
+}
+
+.list-item:not(.collapsed) .list-excerpt,
+.list-item.collapsed .list-thumbs,
+.list-item.collapsed .archive-description,
+.list-item.collapsed .archive-text{
+    display: none;
+}
+
 .list-thumbs{
     display: flex;
     flex-wrap: wrap;
@@ -356,6 +372,72 @@ a.cv-activity{
     align-items: center;
     cursor: zoom-out;
     z-index: 10;
+}
+
+.lightbox-close{
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: black;
+    cursor: pointer;
+    z-index: 1;
+}
+
+.lightbox-prev,
+.lightbox-next{
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 2.5rem;
+    height: 2.5rem;
+    font: inherit;
+    font-size: 1.5rem;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: black;
+    cursor: pointer;
+    z-index: 1;
+}
+
+.lightbox-prev{
+    left: 0.5rem;
+}
+
+.lightbox-next{
+    right: 0.5rem;
+}
+
+.lightbox-prev[hidden],
+.lightbox-next[hidden],
+.lightbox-count[hidden]{
+    display: none;
+}
+
+/* leave room at the sides for the arrows */
+#lightbox:has(.lightbox-next:not([hidden])){
+    padding-left: 3.5rem;
+    padding-right: 3.5rem;
+}
+
+.lightbox-count{
+    margin: 0;
+    font-size: 1rem;
+}
+
+.lightbox-prev:hover,
+.lightbox-next:hover,
+.lightbox-close:hover{
+    opacity: 0.6;
 }
 
 #lightbox[hidden]{
