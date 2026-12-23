@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>archive</title>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav id="archive-views" aria-label="archive view">
+        <button type="button" data-view="carousel">scroll</button>
+        <button type="button" data-view="grid">grid</button>
+        <button type="button" data-view="list">list</button>
+    </nav>
+
+    <section id="archive-section">
+        <p id="archive-status">loading…</p>
+    </section>
+
+    <div id="lightbox" hidden>
+        <div class="lightbox-content"></div>
+        <div class="lightbox-caption"></div>
+    </div>
+
+    <script>
+        // Blocks are read live from this Are.na channel every time the page loads.
+        const CHANNEL = 'archive-kmlbcuyl5mm';
+        const API = `https://api.are.na/v2/channels/${CHANNEL}/contents`;
+        const PER_PAGE = 100;
+        const VIEWS = ['carousel', 'grid', 'list'];
+        // Phones get a vertical scroll view (there's no hover on touch screens).
+        const mobile = window.matchMedia('(max-width: 700px)');
+
+        const container = document.getElementById('archive-section');
+        let blocks = [];
+        let view = VIEWS.includes(localStorage.getItem('archive-view')) ? localStorage.getItem('archive-view') : 'grid';
+
+        async function fetchAllBlocks() {
+            const all = [];
+            for (let page = 1; ; page++) {
+                const res = await fetch(`${API}?per=${PER_PAGE}&page=${page}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error(res.status);
+                const { contents } = await res.json();
+                all.push(...contents);
+                if (contents.length < PER_PAGE) break;
+            }
+            // The API lists blocks oldest-position first; Are.na shows them the other way round.
+            return all.reverse();
+        }
+
+        /* ---------- helpers ---------- */
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text) node.textContent = text;
+            return node;
+        }
+
+        function link(href, child) {
+            const a = el('a');
+            a.href = href;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.appendChild(child);
+            return a;
+        }
+
+        function image(block, size) {
+            const img = el('img');
+            img.src = block.image[size].url;
+            img.alt = block.title || '';
+            img.loading = 'lazy';
+            return img;
+        }
+
+        const titleOf = block => block.title || block.generated_title || '';
+        const sourceOf = block => block.source && block.source.url;
+
+        // The block's title, linked to its source for links and videos.
+        function titleNode(block) {
+            const text = document.createTextNode(titleOf(block));
+            const url = sourceOf(block);
+            return url && block.class !== 'Image' ? link(url, text) : text;
+        }
+
+        // The block's Are.na description, or null if it has none.
+        function descriptionNode(block) {
+            if (!block.description_html || !block.description_html.trim()) return null;
+            const desc = el('div', 'archive-description');
+            desc.innerHTML = block.description_html;
+            return desc;
+        }
+
+        // The picture (or text box) for a block, used by every view.
+        function visual(block, size) {
+            switch (block.class) {
+                case 'Image': {
+                    const img = image(block, size);
+                    img.classList.add('zoomable');
+                    img.addEventListener('click', () => openLightbox(block));
+                    return img;
+                }
+                case 'Media': {
+                    // Show the block's image as a thumbnail; play the video in the overlay on click.
+                    if (!block.image) return null;
+                    const thumb = el('div', 'archive-thumb');
+                    thumb.appendChild(image(block, size));
+                    thumb.appendChild(el('span', 'archive-play', '▶'));
+                    thumb.addEventListener('click', () => openVideo(block));
+                    return thumb;
+                }
+                case 'Link':
+                    return block.image
+                        ? link(sourceOf(block), image(block, size))
+                        : link(sourceOf(block), el('span', 'archive-link-text', titleOf(block) || sourceOf(block)));
+                case 'Attachment':
+                    return link(block.attachment.url,
+                        block.image ? image(block, size) : el('span', 'archive-link-text', titleOf(block) || block.attachment.file_name));
+                case 'Text': {
+                    const text = el('div', 'archive-text');
+                    text.innerHTML = block.content_html;
+                    return text;
+                }
+                case 'Channel':
+                    return link(`https://www.are.na/${block.user.slug}/${block.slug}`,
+                        el('span', 'archive-link-text', block.title));
+                default:
+                    return null;
+            }
+        }
+
+        /* ---------- views ---------- */
+
+        function renderGrid() {
+            if (mobile.matches) return renderGrouped('grid-images', 'display', false);
+            const tooltip = el('div', 'carousel-tooltip');
+            tooltip.hidden = true;
+            container.appendChild(tooltip);
+            for (const block of blocks) {
+                const pic = visual(block, 'display');
+                if (!pic) continue;
+                const item = el('figure', 'archive-block');
+                item.appendChild(pic);
+                // The title and description show in the box that follows the mouse.
+                const info = el('div');
+                if (titleOf(block) && block.class !== 'Text') info.appendChild(el('p', 'archive-title', titleOf(block)));
+                const desc = descriptionNode(block);
+                if (desc) info.appendChild(desc);
+                if (info.childNodes.length) followMouse(item, info, tooltip);
+                container.appendChild(item);
+            }
+        }
+
+        // A box that follows the mouse over an item, showing its title and description.
+        function followMouse(item, info, tooltip) {
+            const move = e => {
+                const offset = 16;
+                const { offsetWidth: w, offsetHeight: h } = tooltip;
+                const x = e.clientX + offset + w > window.innerWidth ? e.clientX - offset - w : e.clientX + offset;
+                const y = e.clientY + offset + h > window.innerHeight ? e.clientY - offset - h : e.clientY + offset;
+                tooltip.style.transform = `translate(${Math.max(0, x)}px, ${Math.max(0, y)}px)`;
+            };
+            item.addEventListener('mouseenter', e => {
+                tooltip.innerHTML = '';
+                for (const child of info.childNodes) tooltip.appendChild(child.cloneNode(true));
+                tooltip.hidden = false;
+                move(e);
+            });
+            item.addEventListener('mousemove', move);
+            item.addEventListener('mouseleave', () => { tooltip.hidden = true; });
+        }
+
+        // Rows of two where both images are the same height and nothing is cropped:
+        // each image's share of the row width matches its shape (width ÷ height).
+        function pairedRows(pics, className) {
+            const wrap = el('div', className);
+            for (let i = 0; i < pics.length; i += 2) {
+                const row = el('div', 'grid-row');
+                const pair = pics.slice(i, i + 2);
+                for (const pic of pair) {
+                    const cell = el('div', 'grid-cell');
+                    cell.appendChild(pic);
+                    row.appendChild(cell);
+                }
+                // A lone last image takes half the row, the same as its partner would.
+                if (pair.length === 1) row.appendChild(el('div', 'grid-cell'));
+                wrap.appendChild(row);
+
+                const cells = [...row.children];
+                const img = cells[0].querySelector('img');
+                const sizeCell = (cell, image) => {
+                    if (!image) return;
+                    const apply = () => { cell.style.flexGrow = image.naturalWidth / image.naturalHeight; };
+                    image.complete && image.naturalWidth ? apply() : image.addEventListener('load', apply);
+                };
+                cells.forEach(cell => sizeCell(cell, cell.querySelector('img')));
+                if (pair.length === 1) sizeCell(cells[1], img);
+            }
+            return wrap;
+        }
+
+        // Phone versions of the scroll and grid views: blocks with the same title grouped,
+        // the title stuck to the top while its images scroll past, description after the images.
+        // The grid version puts the images in a two-column box and leaves out descriptions.
+        function renderGrouped(imageWrapClass, size, withDescriptions) {
+            for (const group of groupByTitle(blocks)) {
+                const section = el('section', 'scroll-group');
+
+                const title = el('h2', 'scroll-title');
+                title.appendChild(titleNode(group.find(sourceOf) || group[0]));
+                section.appendChild(title);
+
+                const pics = group.map(block => visual(block, size)).filter(Boolean);
+                if (imageWrapClass) section.appendChild(pairedRows(pics, imageWrapClass));
+                else pics.forEach(pic => section.appendChild(pic));
+
+                const seen = new Set();
+                for (const block of withDescriptions ? group : []) {
+                    const desc = descriptionNode(block);
+                    if (!desc || seen.has(desc.innerHTML)) continue;
+                    seen.add(desc.innerHTML);
+                    section.appendChild(desc);
+                }
+
+                container.appendChild(section);
+            }
+        }
+
+        function renderCarousel() {
+            if (mobile.matches) return renderGrouped(null, 'large', true);
+            const track = el('div', 'carousel-track');
+            const tooltip = el('div', 'carousel-tooltip');
+            tooltip.hidden = true;
+            container.appendChild(tooltip);
+            for (const block of blocks) {
+                const pic = visual(block, 'large');
+                if (!pic) continue;
+                const item = el('figure', 'archive-block carousel-item');
+                item.appendChild(pic);
+
+                // Title and description, shown in the box that follows the mouse.
+                const info = el('figcaption', 'carousel-info');
+                if (titleOf(block) && block.class !== 'Text') {
+                    const title = el('p', 'archive-title');
+                    title.appendChild(titleNode(block));
+                    info.appendChild(title);
+                }
+                const desc = descriptionNode(block);
+                if (desc) info.appendChild(desc);
+                if (info.childNodes.length) {
+                    item.appendChild(info);
+                    followMouse(item, info, tooltip);
+                }
+
+                track.appendChild(item);
+            }
+
+            const prev = el('button', 'carousel-prev', '←');
+            const next = el('button', 'carousel-next', '→');
+            prev.type = next.type = 'button';
+            prev.setAttribute('aria-label', 'previous');
+            next.setAttribute('aria-label', 'next');
+            prev.addEventListener('click', () => stepCarousel(-1));
+            next.addEventListener('click', () => stepCarousel(1));
+
+            const controls = el('div', 'carousel-controls');
+            controls.append(prev, next);
+            container.append(track, controls);
+        }
+
+        // Scroll the carousel to the previous / next item.
+        function stepCarousel(direction) {
+            const track = container.querySelector('.carousel-track');
+            if (!track) return;
+            const items = [...track.children];
+            const left = track.scrollLeft;
+            const target = direction > 0
+                ? items.find(item => item.offsetLeft - track.offsetLeft > left + 1)
+                : items.reverse().find(item => item.offsetLeft - track.offsetLeft < left - 1);
+            if (target) track.scrollTo({ left: target.offsetLeft - track.offsetLeft, behavior: 'smooth' });
+        }
+
+        // Blocks with the same title share one line, in the order the title first appears.
+        function groupByTitle(blocks) {
+            const groups = new Map();
+            blocks.forEach((block, i) => {
+                const key = titleOf(block).trim().toLowerCase() || `untitled-${i}`;
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(block);
+            });
+            return [...groups.values()];
+        }
+
+        function renderList() {
+            const list = el('ol', 'archive-list');
+            for (const group of groupByTitle(blocks)) {
+                const item = el('li', 'list-item');
+
+                // Every image with this title, side by side above the text.
+                const thumbs = el('div', 'list-thumbs');
+                for (const block of group) {
+                    const pic = block.class === 'Text' ? null : visual(block, 'thumb');
+                    if (pic) thumbs.appendChild(pic);
+                }
+                if (thumbs.childNodes.length) item.appendChild(thumbs);
+
+                const body = el('div', 'list-body');
+                const title = el('p', 'archive-title');
+                title.appendChild(titleNode(group.find(sourceOf) || group[0]));
+                body.appendChild(title);
+
+                // Each distinct description (or text block) once.
+                const seen = new Set();
+                for (const block of group) {
+                    const desc = block.class === 'Text' ? visual(block) : descriptionNode(block);
+                    if (!desc || seen.has(desc.innerHTML)) continue;
+                    seen.add(desc.innerHTML);
+                    body.appendChild(desc);
+                }
+                item.appendChild(body);
+
+                list.appendChild(item);
+            }
+            container.appendChild(list);
+        }
+
+        function render() {
+            container.innerHTML = '';
+            container.className = 'view-' + view;
+            ({ carousel: renderCarousel, grid: renderGrid, list: renderList })[view]();
+            document.querySelectorAll('#archive-views button').forEach(button => {
+                button.setAttribute('aria-pressed', button.dataset.view === view);
+            });
+        }
+
+        document.querySelectorAll('#archive-views button').forEach(button => {
+            button.addEventListener('click', () => {
+                view = button.dataset.view;
+                localStorage.setItem('archive-view', view);
+                if (blocks.length) render();
+            });
+        });
+
+        // Switch between the phone and desktop scroll view when the screen size changes.
+        mobile.addEventListener('change', () => { if (blocks.length && view !== 'list') render(); });
+
+        // Underline the saved view right away, before the blocks have loaded.
+        document.querySelectorAll('#archive-views button').forEach(button => {
+            button.setAttribute('aria-pressed', button.dataset.view === view);
+        });
+
+        /* ---------- lightbox ---------- */
+
+        // Click an image or video to see it large; click outside it or press Escape to close.
+        const lightbox = document.getElementById('lightbox');
+        const lightboxContent = lightbox.querySelector('.lightbox-content');
+
+        function showLightbox(node, block) {
+            lightboxContent.innerHTML = '';
+            lightboxContent.appendChild(node);
+            // Title and description underneath.
+            const caption = lightbox.querySelector('.lightbox-caption');
+            caption.innerHTML = '';
+            if (titleOf(block)) caption.appendChild(el('p', 'archive-title', titleOf(block)));
+            const desc = descriptionNode(block);
+            if (desc) caption.appendChild(desc);
+            lightbox.hidden = false;
+            document.documentElement.style.overflow = 'hidden'; // keep the page behind still
+        }
+        function closeLightbox() {
+            lightbox.hidden = true;
+            document.documentElement.style.overflow = '';
+            lightboxContent.innerHTML = ''; // stops any playing video
+        }
+
+        function openLightbox(block) {
+            const img = el('img');
+            img.src = block.image.large.url;
+            img.alt = block.title || '';
+            showLightbox(img, block);
+        }
+
+        function openVideo(block) {
+            const url = sourceOf(block) || '';
+            const vimeo = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+            const youtube = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]+)/);
+            const src = vimeo ? `https://player.vimeo.com/video/${vimeo[1]}?autoplay=1`
+                      : youtube ? `https://www.youtube.com/embed/${youtube[1]}?autoplay=1`
+                      : null;
+            if (!src) { window.open(url, '_blank', 'noopener'); return; }
+
+            const frame = el('div', 'lightbox-video');
+            const iframe = el('iframe');
+            iframe.src = src;
+            iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+            iframe.allowFullscreen = true;
+            frame.appendChild(iframe);
+            showLightbox(frame, block);
+        }
+
+        lightbox.addEventListener('click', e => { if (!e.target.closest('.lightbox-video, .lightbox-caption')) closeLightbox(); });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeLightbox();
+            else if (lightbox.hidden && view === 'carousel' && e.key === 'ArrowRight') stepCarousel(1);
+            else if (lightbox.hidden && view === 'carousel' && e.key === 'ArrowLeft') stepCarousel(-1);
+        });
+
+        /* ---------- load ---------- */
+
+        fetchAllBlocks()
+            .then(result => { blocks = result; render(); })
+            .catch(err => {
+                console.error('Could not load archive:', err);
+                document.getElementById('archive-status').textContent = 'The archive could not be loaded right now.';
+            });
+    </script>
+</body>
+</html>

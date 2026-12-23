@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>cv</title>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <section id="cv-section">
+        <p id="cv-status">loading…</p>
+    </section>
+
+    <script>
+        // The CV is read live from this Google Sheet every time the page loads.
+        // Columns: section | date | situation | activity | location | link
+        const SHEET_ID = '19qee_bLO1Lt8TpNWOImXTJiRnjIOp5LfiVatzD3WVXU';
+        const SHEET_NAME = 'cv';
+        const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(SHEET_NAME)}`;
+
+        // Small CSV parser that handles quoted fields, commas and newlines inside quotes.
+        function parseCSV(text) {
+            const rows = [];
+            let row = [], field = '', inQuotes = false;
+            for (let i = 0; i < text.length; i++) {
+                const c = text[i];
+                if (inQuotes) {
+                    if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+                    else if (c === '"') inQuotes = false;
+                    else field += c;
+                } else if (c === '"') inQuotes = true;
+                else if (c === ',') { row.push(field); field = ''; }
+                else if (c === '\n' || c === '\r') {
+                    if (c === '\r' && text[i + 1] === '\n') i++;
+                    row.push(field); rows.push(row); row = []; field = '';
+                } else field += c;
+            }
+            if (field || row.length) { row.push(field); rows.push(row); }
+            return rows;
+        }
+
+        const clean = s => (s || '').replace(/\s+/g, ' ').trim();
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text) node.textContent = text;
+            return node;
+        }
+
+        function render(rows) {
+            const container = document.getElementById('cv-section');
+            container.innerHTML = '';
+
+            // Drop the header row if present.
+            if (rows.length && clean(rows[0][0]).toLowerCase() === 'section') rows = rows.slice(1);
+
+            let list = null;
+            for (const r of rows) {
+                const [section, date, situation, activity, location, link] = r.map(clean);
+                if (!section && !date && !situation && !activity && !location && !link) continue;
+
+                if (section) {
+                    container.appendChild(el('h2', 'cv-heading', section));
+                    list = el('ol', 'cv-list');
+                    container.appendChild(list);
+                    if (!date && !situation && !activity) continue;
+                }
+                if (!list) { list = el('ol', 'cv-list'); container.appendChild(list); }
+
+                const item = el('li', 'cv-entry');
+                item.appendChild(el('span', 'cv-date', date));
+
+                const body = el('span', 'cv-body');
+                const title = link ? el('a', 'cv-activity', activity || situation) : el('span', 'cv-activity', activity || situation);
+                if (link) { title.href = link; title.target = '_blank'; title.rel = 'noopener'; }
+                body.appendChild(title);
+                const details = [activity ? situation : '', location].filter(Boolean).join(', ');
+                if (details) body.appendChild(el('span', 'cv-details', ', ' + details));
+                item.appendChild(body);
+
+                list.appendChild(item);
+            }
+        }
+
+        fetch(CSV_URL, { cache: 'no-store' })
+            .then(res => { if (!res.ok) throw new Error(res.status); return res.text(); })
+            .then(text => {
+                if (text.trim().startsWith('<')) throw new Error('sheet is not shared publicly');
+                render(parseCSV(text));
+            })
+            .catch(err => {
+                console.error('Could not load CV:', err);
+                document.getElementById('cv-status').textContent = 'The CV could not be loaded right now.';
+            });
+    </script>
+</body>
+</html>
