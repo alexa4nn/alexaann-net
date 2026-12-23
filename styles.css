@@ -315,7 +315,7 @@ a.cv-activity{
     border-bottom: 1px solid black;
 }
 
-.list-item{
+#archive-section .list-item{
     cursor: pointer;
 }
 
@@ -356,6 +356,32 @@ a.cv-activity{
 .view-list .archive-link-text{
     width: 8rem;
     padding: 0.5rem;
+}
+
+/* scans page: a 3D viewer per scan, then its title, description and download link */
+
+.scan-viewer{
+    display: block;
+    width: 100%;
+    height: min(70vh, 36rem);
+    margin-bottom: 0.75rem;
+    background: #f4f4f4;
+    border-radius: 0.5rem;
+    --progress-bar-color: black;
+}
+
+.scan-error{
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+}
+
+
+.scan-download{
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-size: 1rem;
+    color: black;
+    text-decoration: underline;
 }
 
 /* the large view always fits the screen: the image shrinks to leave room

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>scans</title>
+
+    <link rel="stylesheet" href="styles.css">
+    <!-- Google's <model-viewer>: shows a .glb you can drag to rotate and pinch / scroll to zoom. -->
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js"></script>
+</head>
+<body>
+    <section id="scans-section" class="view-list">
+        <p id="scans-status">loading…</p>
+    </section>
+
+    <script>
+        // Each scan is a block in this Are.na channel: its title and description are written
+        // on Are.na, and its .glb file (stored on R2) is linked from the block.
+        // The channel's slug is the last part of its Are.na address, e.g. are.na/underneath-study/<slug>.
+        const CHANNEL = 'scans-sugvbhgsxia';
+        const API = `https://api.are.na/v2/channels/${CHANNEL}/contents`;
+        const PER_PAGE = 100;
+
+        const container = document.getElementById('scans-section');
+
+        async function fetchAllBlocks() {
+            const all = [];
+            for (let page = 1; ; page++) {
+                const res = await fetch(`${API}?per=${PER_PAGE}&page=${page}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error(res.status);
+                const { contents } = await res.json();
+                all.push(...contents);
+                if (contents.length < PER_PAGE) break;
+            }
+            // The API lists blocks oldest-position first; Are.na shows them the other way round.
+            return all.reverse();
+        }
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text) node.textContent = text;
+            return node;
+        }
+
+        const isGlb = url => /\.glb(\?|#|$)/i.test(url || '');
+
+        // The scan's .glb address: the block's link if it points to one,
+        // otherwise the first .glb link written in its description or text.
+        function glbUrlOf(block) {
+            const source = block.source && block.source.url;
+            if (isGlb(source)) return source;
+            for (const html of [block.description_html, block.content_html]) {
+                if (!html) continue;
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const a = [...doc.querySelectorAll('a[href]')].find(a => isGlb(a.href));
+                if (a) return a.href;
+                const bare = doc.body.textContent.match(/https?:\/\/\S+?\.glb\b/i);
+                if (bare) return bare[0];
+            }
+            return null;
+        }
+
+        function render(blocks) {
+            container.innerHTML = '';
+            const scans = blocks.filter(glbUrlOf);
+            if (!scans.length) {
+                container.appendChild(el('p', null, 'No scans yet.'));
+                return;
+            }
+            const list = el('ol', 'archive-list');
+            for (const block of scans) {
+                const item = el('li', 'list-item');
+                const url = glbUrlOf(block);
+
+                // The title as written on Are.na, without a trailing ".glb".
+                const title = (block.title || block.generated_title || decodeURIComponent(url.split('/').pop()))
+                    .replace(/\.glb$/i, '');
+
+                // The scan itself. It only downloads once it's scrolled near the screen,
+                // then turns slowly until someone drags it.
+                const viewer = el('model-viewer', 'scan-viewer');
+                viewer.setAttribute('src', url);
+                viewer.setAttribute('alt', title);
+                viewer.setAttribute('loading', 'lazy');
+                viewer.setAttribute('camera-controls', '');
+                viewer.setAttribute('auto-rotate', '');
+                viewer.setAttribute('touch-action', 'pan-y'); // a finger swiping up/down still scrolls the page
+                viewer.setAttribute('interaction-prompt', 'none');
+                viewer.setAttribute('shadow-intensity', '0.5');
+                viewer.addEventListener('error', () => {
+                    viewer.replaceWith(el('p', 'scan-error', 'This scan could not be shown here, but you can still download it.'));
+                });
+                item.appendChild(viewer);
+
+                const body = el('div', 'list-body');
+                body.appendChild(el('p', 'archive-title', title));
+
+                if (block.description_html && block.description_html.trim()) {
+                    const desc = el('div', 'archive-description');
+                    desc.innerHTML = block.description_html;
+                    body.appendChild(desc);
+                }
+
+                const download = el('a', 'scan-download', 'download .glb');
+                download.href = url;
+                download.setAttribute('download', '');
+                body.appendChild(download);
+
+                item.appendChild(body);
+                list.appendChild(item);
+            }
+            container.appendChild(list);
+        }
+
+        (CHANNEL ? fetchAllBlocks() : Promise.reject(new Error('no channel set')))
+            .then(render)
+            .catch(err => {
+                console.error('Could not load scans:', err);
+                document.getElementById('scans-status').textContent = 'The scans could not be loaded right now.';
+            });
+    </script>
+</body>
+</html>
