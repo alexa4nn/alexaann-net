@@ -9,7 +9,18 @@
 </head>
 <body>
     <section id="about-section">
-        <p>Alexa Ann Bonomo is an artist and scholar who makes 3D simulated worlds, hand bound books, and sculptures with embedded short film elements. Her research focuses on processes surrounding craftsmanship, bookbinding with interactive digital elements while leading to a focus on lore building in game engines. Often through the lens of 'collection as pilgrimage', Alexa infuses craft material and digital worldbuilding by incorporating digital archiving and preservation methods like 3D scanning artifacts on lengthy walks, often referred to as 'derivés'. Her work has been shown at Copeland Gallery (UK), Le Cube Garges (FR), Centre de Cultura Contemporània (SP), Montreal Conference Centre (CA), and The Exploratorium and Gray Area (US). She is a MScR candidate at The University of Edinburgh, MFA from University of California, Davis, and BFA from Towson University. Alexa curates an offsite and online learning + arts collective called Underneath (<a href="http://underneath.study">@underneath.study</a>) and is a researcher in The World Engines Lab.</p>
+        <p>Alexa Ann Bonomo is <span id="about-role" aria-hidden="true">an artist</span><span class="visually-hidden">an artist, curator, educator, and scholar</span> who makes 3D simulated worlds, handbound books, and sculptures with embedded short film elements. Her research is focused on the conservation of time-based contemporary art contexualised alongside the history of circulation and aesthetics of the <a href="https://www.e-flux.com/journal/10/61362/in-defense-of-the-poor-image">poor image</a> in new media. She centres her art practice around the basis of durational laborious performance of making, such as craft-based making in the face of automation, often through the lens of 'collection as pilgrimage.' Alexa infuses craft material and digital mediums to infuse worldbuilding with digital archiving and preservation methods like 3D scanning artifacts on lengthy walks, often referred to as 'derivés'. Her work has been shown at Copeland Gallery (UK), Le Cube Garges (FR), Centre de Cultura Contemporània (SP), Montreal Conference Centre (CA), and The Exploratorium and Gray Area (US). She is a MScR candidate at The University of Edinburgh, MFA from University of California, Davis, and BFA from Towson University. Alexa curates an offsite and online learning + arts collective called <a href="http://underneath.study">Underneath</a> and is a researcher in The World Engines Lab.</p>
     </section>
+
+    <script>
+        // Cycle through her roles, one a second. Screen readers get the full list instead.
+        const roles = ['an artist', 'a curator', 'an educator', 'a scholar'];
+        const role = document.getElementById('about-role');
+        let i = 0;
+        setInterval(() => {
+            i = (i + 1) % roles.length;
+            role.textContent = roles[i];
+        }, 1000);
+    </script>
 </body>
 </html>

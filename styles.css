@@ -69,6 +69,15 @@ a{
     text-decoration: none;
 }
 
+/* hovering a text link softly blurs it (links around images stay sharp) */
+a{
+    transition: filter 0.2s ease;
+}
+
+a:hover:not(:has(img, model-viewer)){
+    filter: blur(1.5px);
+}
+
 main{
     display: grid;
     grid-template-columns: 20vw auto;
@@ -91,6 +100,39 @@ iframe{
 
 #about-section{
     max-width: 50vw;
+}
+
+#about-section a{
+    text-decoration: underline;
+}
+
+/* copyright line: pinned to the bottom of the page, centred */
+#site-footer{
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 2%;
+    text-align: center;
+    font-size: 1rem;
+    pointer-events: none; /* spans the page width, so let clicks reach the content behind it */
+}
+
+#site-footer p{
+    margin: 0;
+}
+
+/* hidden on screen, but still in the page for screen readers and anything reading the HTML */
+.visually-hidden{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
 }
 /* ------------------------ */
 /* cv */
@@ -365,8 +407,6 @@ a.cv-activity{
     width: 100%;
     height: min(70vh, 36rem);
     margin-bottom: 0.75rem;
-    background: #f4f4f4;
-    border-radius: 0.5rem;
     --progress-bar-color: black;
 }
 
@@ -560,6 +600,13 @@ a.cv-activity{
         width: calc(100% + 2rem);
         margin: 0 -1rem;
         height: 85vh;
+    }
+
+    /* copyright line: under the content */
+    #site-footer{
+        position: static;
+        width: auto;
+        margin-top: 1rem;
     }
 
     #about-section,
