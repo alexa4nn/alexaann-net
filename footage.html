@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>footage</title>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="footage" data-channel="footage-ccjdfc940he" data-view="grid" data-list="ungrouped">
+    <nav id="archive-filters" aria-label="filter by city" hidden></nav>
+
+    <nav id="archive-views" aria-label="footage view">
+        <button type="button" data-view="carousel">scroll</button>
+        <button type="button" data-view="grid">grid</button>
+        <button type="button" data-view="list">list</button>
+    </nav>
+
+    <section id="archive-section">
+        <p id="archive-status">loading…</p>
+    </section>
+
+    <div id="lightbox" hidden>
+        <button type="button" class="lightbox-close" aria-label="close">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                <path d="M5 5 L19 19 M19 5 L5 19" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+            </svg>
+        </button>
+        <button type="button" class="lightbox-prev" aria-label="previous image" hidden>←</button>
+        <button type="button" class="lightbox-next" aria-label="next image" hidden>→</button>
+        <div class="lightbox-content"></div>
+        <p class="lightbox-count" hidden></p>
+        <div class="lightbox-caption"></div>
+    </div>
+
+    <script src="archive.js"></script>
+</body>
+</html>
