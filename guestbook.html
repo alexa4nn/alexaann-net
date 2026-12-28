@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>guestbook</title>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <section id="guestbook-section">
+        <form id="guestbook-form">
+            <label>
+                <span>name <span class="guestbook-hint">(optional)</span></span>
+                <input type="text" name="name" maxlength="80" autocomplete="name">
+            </label>
+            <label>
+                <span>email <span class="guestbook-hint">(optional, never shown)</span></span>
+                <input type="email" name="email" maxlength="200" autocomplete="email">
+            </label>
+            <label>
+                <span>message</span>
+                <textarea name="message" rows="4" maxlength="2000" required></textarea>
+            </label>
+            <!-- Hidden from people; bots fill it in and their posts are dropped. -->
+            <label class="guestbook-trap" aria-hidden="true">
+                website <input type="text" name="website" tabindex="-1" autocomplete="off">
+            </label>
+            <button type="submit">sign the guestbook</button>
+            <p id="guestbook-status" role="status"></p>
+        </form>
+
+        <ol id="guestbook-feed" aria-label="messages"></ol>
+    </section>
+
+    <script>
+        // Messages are saved by a small Cloudflare Worker (see guestbook-worker/).
+        // Testing on this computer uses the Worker running locally instead.
+        const API = location.hostname === 'localhost'
+            ? 'http://localhost:8787/entries'
+            : 'https://guestbook.alexaann.workers.dev/entries';
+
+        const form = document.getElementById('guestbook-form');
+        const status = document.getElementById('guestbook-status');
+        const feed = document.getElementById('guestbook-feed');
+
+        // "2026-12-28 14:03:00" (UTC) → "28 December 2026" in the visitor's own time zone.
+        function formatDate(utc) {
+            const date = new Date(utc.replace(' ', 'T') + 'Z');
+            return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        }
+
+        // One message in the feed. Everything goes in as plain text, so nobody can post HTML.
+        function entryNode(entry) {
+            const item = document.createElement('li');
+            item.className = 'guestbook-entry';
+            const meta = document.createElement('p');
+            meta.className = 'guestbook-meta';
+            meta.textContent = `${entry.name || 'anonymous'} · ${formatDate(entry.created_at)}`;
+            const message = document.createElement('p');
+            message.className = 'guestbook-message';
+            message.textContent = entry.message;
+            item.append(meta, message);
+            return item;
+        }
+
+        async function loadFeed() {
+            try {
+                const res = await fetch(API, { cache: 'no-store' });
+                if (!res.ok) throw new Error(res.status);
+                const entries = await res.json();
+                feed.innerHTML = '';
+                entries.forEach(entry => feed.appendChild(entryNode(entry)));
+                if (!entries.length) feed.innerHTML = '<li class="guestbook-empty">No messages yet. Be the first to sign.</li>';
+            } catch (err) {
+                console.error('Could not load the guestbook:', err);
+                feed.innerHTML = '<li class="guestbook-empty">The guestbook could not be loaded right now.</li>';
+            }
+        }
+
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+            const button = form.querySelector('button');
+            button.disabled = true;
+            status.textContent = 'sending…';
+            try {
+                const res = await fetch(API, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.fromEntries(new FormData(form))),
+                });
+                const result = await res.json();
+                if (!res.ok) throw new Error(result.error || 'Something went wrong. Please try again.');
+                form.reset();
+                status.textContent = 'Thank you for signing.';
+                // Show the new message at the top straight away.
+                if (result.id) {
+                    feed.querySelector('.guestbook-empty')?.remove();
+                    feed.prepend(entryNode(result));
+                }
+            } catch (err) {
+                status.textContent = err.message === 'Failed to fetch'
+                    ? 'The message could not be sent right now. Please try again later.'
+                    : err.message;
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        loadFeed();
+    </script>
+</body>
+</html>

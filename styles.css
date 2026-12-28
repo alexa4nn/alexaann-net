@@ -140,6 +140,115 @@ iframe{
     border: 0;
 }
 /* ------------------------ */
+/* guestbook: a short form, then the messages newest first */
+
+#guestbook-section{
+    max-width: 40rem;
+}
+
+#guestbook-form{
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+}
+
+#guestbook-form label{
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 1rem;
+}
+
+.guestbook-hint{
+    opacity: 0.5;
+}
+
+#guestbook-form input,
+#guestbook-form textarea{
+    font: inherit;
+    font-size: 1.25rem;
+    color: black;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid black;
+    border-radius: 0;
+    padding: 0.25rem 0;
+    outline: none;
+}
+
+#guestbook-form textarea{
+    border: 1px solid black;
+    border-radius: 0.5rem;
+    padding: 0.5rem;
+    resize: vertical;
+}
+
+#guestbook-form input:focus,
+#guestbook-form textarea:focus{
+    border-color: black;
+    box-shadow: 0 1px 0 black;
+}
+
+#guestbook-form button{
+    align-self: flex-start;
+    font: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: black;
+    text-decoration: underline;
+    cursor: pointer;
+    transition: filter 0.2s ease;
+}
+
+#guestbook-form button:hover{
+    filter: blur(1.5px);
+}
+
+#guestbook-form button:disabled{
+    opacity: 0.5;
+    cursor: default;
+}
+
+#guestbook-status{
+    margin: 0;
+    font-size: 1rem;
+}
+
+#guestbook-status:empty{
+    display: none;
+}
+
+/* the hidden field only bots fill in */
+.guestbook-trap{
+    position: absolute;
+    left: -9999px;
+}
+
+#guestbook-feed{
+    margin: 0;
+}
+
+.guestbook-entry,
+.guestbook-empty{
+    padding: 1rem 0;
+    border-top: 1px solid black;
+}
+
+.guestbook-meta{
+    margin: 0 0 0.4rem;
+    font-size: 1rem;
+    opacity: 0.6;
+}
+
+.guestbook-message{
+    margin: 0;
+    white-space: pre-wrap; /* keep the writer's line breaks */
+    overflow-wrap: anywhere;
+}
+
+/* ------------------------ */
 /* cv */
 
 #cv-section{

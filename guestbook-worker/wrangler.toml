@@ -1,0 +1,14 @@
+name = "guestbook"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "guestbook"
+# Created with: npx wrangler d1 create guestbook
+database_id = "0f57f099-b931-4b43-b3ce-3f1a70ed41f6"
+
+# Sends the email for each new guestbook message. The address it goes to is the
+# NOTIFY_EMAIL secret, not written here because this repo is public.
+[[send_email]]
+name = "EMAIL"
