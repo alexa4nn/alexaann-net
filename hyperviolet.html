@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>hyperviolet</title>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <article id="project-section">
+        <header id="project-header">
+            <p class="project-status">loading…</p>
+        </header>
+        <div id="project-top">
+            <div class="project-col" id="project-left"></div>
+            <div class="project-col" id="project-right"></div>
+        </div>
+        <div id="project-text"></div>
+        <div id="project-rest"></div>
+    </article>
+
+    <script>
+        // A project page read live from an Are.na channel, laid out like a book's project page:
+        //   - the intro text block's title at the top left, exactly as written on Are.na
+        //   - the first two videos or images side by side, the same height
+        //   - the intro block's description, centred
+        //   - every other video and image after that, centred, in the order they're arranged on Are.na
+        // An image's Are.na description, if it has one, shows as a small caption under it.
+        const CHANNEL = 'hyperviolet';
+        const INTRO_BLOCK = 54974623;
+        const API = `https://api.are.na/v2/channels/${CHANNEL}/contents`;
+        const PER_PAGE = 100;
+
+        const header = document.getElementById('project-header');
+        const left = document.getElementById('project-left');
+        const right = document.getElementById('project-right');
+        const text = document.getElementById('project-text');
+        const rest = document.getElementById('project-rest');
+
+        async function fetchAllBlocks() {
+            const all = [];
+            for (let page = 1; ; page++) {
+                const res = await fetch(`${API}?per=${PER_PAGE}&page=${page}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error(res.status);
+                const { contents } = await res.json();
+                all.push(...contents);
+                if (contents.length < PER_PAGE) break;
+            }
+            // The API lists blocks oldest-position first; Are.na shows them the other way round.
+            return all.reverse();
+        }
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text) node.textContent = text;
+            return node;
+        }
+
+        function renderHeader(block) {
+            header.innerHTML = '';
+            if (block) header.appendChild(el('h1', 'project-title', block.title || ''));
+        }
+
+        function descriptionNode(block) {
+            const desc = el('div', 'project-description');
+            desc.innerHTML = block.description_html || block.content_html || '';
+            desc.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+            return desc;
+        }
+
+        // A Vimeo or YouTube video as an embedded player, or null for other links.
+        function videoNode(block) {
+            const url = (block.source && block.source.url) || '';
+            const vimeo = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+            const youtube = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]+)/);
+            const src = vimeo ? `https://player.vimeo.com/video/${vimeo[1]}`
+                      : youtube ? `https://www.youtube.com/embed/${youtube[1]}`
+                      : null;
+            if (!src) return null;
+            const frame = el('div', 'project-video');
+            const iframe = el('iframe');
+            iframe.src = src;
+            iframe.title = block.title || 'video';
+            iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+            iframe.allowFullscreen = true;
+            iframe.loading = 'lazy';
+            frame.appendChild(iframe);
+            return frame;
+        }
+
+        // An image, with its Are.na description as a caption when there is one.
+        function imageNode(block) {
+            const figure = el('figure', 'project-figure');
+            const img = el('img', 'project-image');
+            img.src = block.image.large.url;
+            img.alt = block.title || '';
+            img.loading = 'lazy';
+            figure.appendChild(img);
+            if (block.description && block.description.trim()) {
+                const caption = el('figcaption', 'project-caption');
+                caption.innerHTML = block.description_html;
+                figure.appendChild(caption);
+            }
+            return figure;
+        }
+
+        const mediaNode = block => block.class === 'Media' ? videoNode(block)
+                                 : block.class === 'Image' ? imageNode(block)
+                                 : null;
+
+        // The shape (width ÷ height) of a video (16:9) or an image, once it has loaded.
+        function shapeOf(node) {
+            if (node.classList.contains('project-video')) return Promise.resolve(16 / 9);
+            const img = node.querySelector('img');
+            return new Promise(resolve => {
+                const done = () => resolve(img.naturalWidth / img.naturalHeight || 16 / 9);
+                img.complete && img.naturalWidth ? done() : img.addEventListener('load', done, { once: true });
+            });
+        }
+
+        // Make the top two the same height without cropping either: each column's share of the
+        // width matches its picture's shape.
+        async function matchHeights(a, b) {
+            const [ra, rb] = await Promise.all([shapeOf(a), shapeOf(b)]);
+            document.getElementById('project-section').style.setProperty('--top-columns', `${ra}fr ${rb}fr`);
+        }
+
+        fetchAllBlocks()
+            .then(blocks => {
+                const introBlock = blocks.find(b => b.id === INTRO_BLOCK);
+                renderHeader(introBlock);
+                const nodes = blocks.filter(b => b.id !== INTRO_BLOCK).map(mediaNode).filter(Boolean);
+
+                const first = nodes.shift(), second = nodes.shift();
+                if (first) left.appendChild(first);
+                if (second) right.appendChild(second);
+                if (introBlock) text.appendChild(descriptionNode(introBlock));
+                nodes.forEach(node => rest.appendChild(node));
+                if (first && second) matchHeights(first, second);
+            })
+            .catch(err => {
+                console.error('Could not load Hyperviolet:', err);
+                header.innerHTML = '<p class="project-status">This page could not be loaded right now.</p>';
+            });
+    </script>
+</body>
+</html>

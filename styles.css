@@ -140,6 +140,110 @@ iframe{
     border: 0;
 }
 /* ------------------------ */
+/* project pages (hyperviolet): title at the top left; the first two pictures side by side;
+   the description centred at 60% width; then the rest of the pictures centred underneath */
+
+#project-header{
+    margin-bottom: 2.5rem;
+}
+
+.project-title{
+    margin: 0;
+}
+
+/* the script sets --top-columns so the top two pictures come out the same height */
+#project-top{
+    display: grid;
+    grid-template-columns: var(--top-columns, 1.2fr 1fr);
+    gap: 2rem;
+    align-items: start;
+}
+
+.project-col{
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    min-width: 0;
+}
+
+#project-text{
+    width: 50%;
+    margin: 3rem auto 0;
+    font-size: 1.5rem;
+}
+
+.project-description{
+    line-height: 1.45;
+}
+
+.project-description p{
+    margin: 0 0 0.75rem;
+}
+
+.project-description a{
+    text-decoration: underline;
+}
+
+#project-rest{
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    width: min(100%, 52%);
+    margin: 4rem auto 0;
+}
+
+.project-video{
+    aspect-ratio: 16 / 9;
+}
+
+.project-video iframe{
+    display: block;
+    width: 100%;
+    min-width: 0;   /* undo the site-wide iframe rules meant for the main page's frame */
+    height: 100%;
+    margin: 0;
+    border: 0;
+    border-radius: 0.5rem;
+}
+
+.project-figure{
+    margin: 0;
+}
+
+.project-image{
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.project-caption{
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+}
+
+.project-caption p{
+    margin: 0;
+}
+
+/* phones: everything in one column */
+@media (max-width: 700px){
+    #project-top{
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+
+    #project-text,
+    #project-rest{
+        width: 100%;
+        margin-top: 2rem;
+    }
+
+    .project-description{
+        font-size: 1rem;
+    }
+}
+
+/* ------------------------ */
 /* writing: a year on the left, its pieces beside it (title, citation, abstract),
    their links stacked on the right; dashed rules between years */
 
