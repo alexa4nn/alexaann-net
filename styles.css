@@ -140,6 +140,116 @@ iframe{
     border: 0;
 }
 /* ------------------------ */
+/* writing: a year on the left, its pieces beside it (title, citation, abstract),
+   their links stacked on the right; dashed rules between years */
+
+#writing-section{
+    max-width: 64rem;
+}
+
+#writing-list,
+.writing-entries{
+    margin: 0;
+}
+
+.writing-group,
+.writing-status{
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    gap: 1.5rem;
+    padding: 1.25rem 0 2.5rem;
+    border-top: 1px dashed black;
+}
+
+.writing-year{
+    margin: 0;
+    text-transform: uppercase;
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+    padding-top: 0.15rem;
+}
+
+.writing-main{
+    line-height: 1.4;
+}
+
+.writing-entry{
+    display: grid;
+    grid-template-columns: minmax(0, 36rem) 1fr;
+    gap: 1.5rem;
+}
+
+.writing-entry + .writing-entry{
+    margin-top: 2rem;
+}
+
+.writing-title{
+    margin: 0;
+    font-weight: 500;
+}
+
+.writing-citation p{
+    margin: 0.2rem 0 0;
+}
+
+.writing-citation a,
+.writing-abstract a{
+    text-decoration: underline;
+}
+
+.writing-links{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.4rem;
+    font-size: 1rem;
+    white-space: nowrap;
+}
+
+.writing-links a,
+.writing-abstract-toggle{
+    font: inherit;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid black;
+    padding: 0 0 0.1rem;
+    color: black;
+    cursor: pointer;
+    transition: filter 0.2s ease;
+}
+
+.writing-abstract-toggle:hover{
+    filter: blur(1.5px);
+}
+
+.writing-abstract{
+    margin: 1rem 0 0;
+}
+
+.writing-abstract[hidden]{
+    display: none;
+}
+
+/* phones: year above, links under each piece */
+@media (max-width: 700px){
+    .writing-group{
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+    }
+
+    .writing-entry{
+        grid-template-columns: 1fr;
+        gap: 0.6rem;
+    }
+
+    .writing-links{
+        flex-direction: row;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+}
+
+/* ------------------------ */
 /* guestbook: a short form, then the messages newest first */
 
 #guestbook-section{
